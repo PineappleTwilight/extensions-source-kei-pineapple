@@ -81,17 +81,16 @@ abstract class KeyoappV2 : KeyoappBase() {
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
         if (url.host != baseUrl.toHttpUrl().host) return null
-        url.pathSegments.filter(String::isNotEmpty).singleOrNull() ?: return null
+        val slug = url.pathSegments.filter { it.isNotBlank() }.lastOrNull() ?: return null
 
         val document = client.get(url, Fetch.DOCUMENT).asJsoup()
 
-        val slug = document.selectFirst("[data-series-uid]")?.attr("data-series-slug")
-        val (seriesDocument, seriesSlug) = if (slug != null) {
-            document to slug
+        val slugFromDocument = document.selectFirst("[data-series-uid]")?.attr("data-series-slug")
+        val (seriesDocument, seriesSlug) = if (slugFromDocument != null) {
+            document to slugFromDocument
         } else {
             // Series slug from a chapter page
-            val chapterSeriesSlug = document.selectFirst("#sidebar-ch-list[data-series-slug]")?.attr("data-series-slug")
-                ?: return null
+            val chapterSeriesSlug = document.selectFirst("#sidebar-ch-list[data-series-slug]")?.attr("data-series-slug") ?: return null
             client.get(seriesUrl(chapterSeriesSlug), Fetch.DOCUMENT).asJsoup() to chapterSeriesSlug
         }
         if (seriesDocument.isNovel()) return null
